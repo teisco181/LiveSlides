@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ArrowRight, Eye, Monitor, Smartphone, Sliders, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Cast, Eye, Monitor, Smartphone, Sliders, X } from 'lucide-react';
 import { SlideData } from '../types/liveslides';
 import { SlideCanvasRenderer } from './SlideCanvasRenderer';
 
@@ -10,7 +10,7 @@ interface RolePreviewModalProps {
   onClose: () => void;
 }
 
-type PreviewRole = 'bestuur' | 'antwoord' | 'meedoen';
+type PreviewRole = 'bestuur' | 'antwoord' | 'meedoen' | 'hoofdscherm';
 
 const KAHOOT_BTNS = [
   { bg: '#E21B3C', shape: '▲', label: 'A' },
@@ -81,6 +81,18 @@ export const RolePreviewModal: React.FC<RolePreviewModalProps> = ({
             >
               <Monitor className="w-3.5 h-3.5" />
               Meedoen
+            </button>
+            <button
+              type="button"
+              onClick={() => setRole('hoofdscherm')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                role === 'hoofdscherm'
+                  ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+              }`}
+            >
+              <Cast className="w-3.5 h-3.5" />
+              Hoofdscherm
             </button>
           </div>
 
@@ -222,6 +234,18 @@ export const RolePreviewModal: React.FC<RolePreviewModalProps> = ({
                   Synchroon met het hoofdscherm · 1.240 pt · Plek #2
                 </div>
               )}
+            </div>
+          )}
+
+          {role === 'hoofdscherm' && (
+            <div className="w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+              <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800 pb-3">
+                <span>Hoofdscherm-weergave (beamer / tweede scherm zonder antwoordknoppen)</span>
+                <span className="font-semibold text-sky-700 dark:text-sky-400">Volledig scherm beschikbaar</span>
+              </div>
+              <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
+                <SlideCanvasRenderer slide={slide} />
+              </div>
             </div>
           )}
         </div>

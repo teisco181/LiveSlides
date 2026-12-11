@@ -408,15 +408,12 @@ export async function clearQuestionAnswers(code: string, questionId: string): Pr
 export async function joinSession(
   code: string,
   uid: string,
-  name: string,
-  role: ParticipantRole,
-  pinCode?: string
+  name: string
 ): Promise<void> {
   const cleanName = name.trim().slice(0, 40);
   if (!cleanName) throw new Error('Vul je naam in.');
   const partRef = doc(db, 'sessions', code, 'participants', uid);
   const existing = await getDoc(partRef).catch(() => null);
-  const pinProof = role === 'bestuur' && pinCode ? await sha256Hex(`${code}:${pinCode.trim()}`) : '';
 
   try {
     if (existing && existing.exists()) {
@@ -424,31 +421,22 @@ export async function joinSession(
       if (data.removed) {
         throw new Error('Je bent uit deze sessie verwijderd door de host.');
       }
-      if (role === 'bestuur' && data.role !== 'bestuur') {
-        await updateDoc(partRef, {
-          role: 'bestuur',
-          pinProof,
-          lastSeen: serverTimestamp(),
-        });
-      } else {
-        await updateDoc(partRef, {
-          name: cleanName,
-          lastSeen: serverTimestamp(),
-        });
-      }
+      await updateDoc(partRef, {
+        name: cleanName,
+        lastSeen: serverTimestamp(),
+      });
       return;
     }
 
     await setDoc(partRef, {
       uid,
       name: cleanName,
-      role,
+      role: 'meedoen',
       score: 0,
       lastRank: 0,
       lastDelta: 0,
       lastResult: 'none',
       removed: false,
-      pinProof,
       lastSeen: serverTimestamp(),
       joinedAt: serverTimestamp(),
     });
@@ -464,19 +452,6 @@ export async function sendHeartbeat(code: string, uid: string): Promise<void> {
     });
   } catch {
     // Heartbeat failures handled cleanly by connection monitor
-  }
-}
-
-export async function claimBestuurWithPin(code: string, uid: string, pinCode: string): Promise<void> {
-  const pinProof = await sha256Hex(`${code}:${pinCode.trim()}`);
-  try {
-    await updateDoc(doc(db, 'sessions', code, 'participants', uid), {
-      role: 'bestuur',
-      pinProof,
-      lastSeen: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `sessions/${code}/participants/${uid}`);
   }
 }
 

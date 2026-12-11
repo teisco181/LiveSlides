@@ -15,6 +15,7 @@ import {
 import { navigateTo } from '../utils/routing';
 import { AntwoordView } from './AntwoordView';
 import { BestuurRemote } from './BestuurRemote';
+import { HoofdschermParticipantView } from './HoofdschermParticipantView';
 import { JoinScreen } from './JoinScreen';
 import { MeedoenView } from './MeedoenView';
 
@@ -79,8 +80,8 @@ export const PlayRouter: React.FC<PlayRouterProps> = ({ code, user, authReady })
             const savedRaw = localStorage.getItem(STORAGE_KEY);
             if (savedRaw) {
               const saved = JSON.parse(savedRaw) as LocalParticipantSession;
-              if (saved.code === code && saved.name && (saved.role === 'antwoord' || saved.role === 'meedoen')) {
-                await joinSession(code, user.uid, saved.name, saved.role);
+              if (saved.code === code && saved.name) {
+                await joinSession(code, user.uid, saved.name);
                 return;
               }
             }
@@ -248,6 +249,19 @@ export const PlayRouter: React.FC<PlayRouterProps> = ({ code, user, authReady })
         code={code}
         myUid={participant.uid}
         session={session}
+        liveQuestion={liveQuestion}
+        onManualRefresh={() => setRefreshTick((t) => t + 1)}
+      />
+    );
+  }
+
+  if (participant.role === 'hoofdscherm') {
+    return (
+      <HoofdschermParticipantView
+        code={code}
+        participant={participant}
+        session={session}
+        liveDisplay={liveDisplay}
         liveQuestion={liveQuestion}
         onManualRefresh={() => setRefreshTick((t) => t + 1)}
       />

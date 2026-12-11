@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { signInAnonymously } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { ArrowRight, KeyRound, Monitor, Smartphone, Sliders } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { auth, db } from '../firebase/config';
 import { joinSession } from '../services/sessionService';
-import { LocalParticipantSession, ParticipantRole, SessionData } from '../types/liveslides';
+import { LocalParticipantSession, SessionData } from '../types/liveslides';
 import { navigateTo } from '../utils/routing';
 
 interface JoinScreenProps {
@@ -25,9 +25,6 @@ export const JoinScreen: React.FC<JoinScreenProps> = ({ initialCode = '', onShow
     }
     return '';
   });
-  const [role, setRole] = useState<ParticipantRole>('meedoen');
-  const [showPinInput, setShowPinInput] = useState(false);
-  const [pinCode, setPinCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,10 +38,6 @@ export const JoinScreen: React.FC<JoinScreenProps> = ({ initialCode = '', onShow
     }
     if (!name.trim()) {
       setError('Vul je naam in.');
-      return;
-    }
-    if (role === 'bestuur' && !pinCode.trim()) {
-      setError('Vul de Bestuur-pincode in of kies Meedoen / Antwoord.');
       return;
     }
 
@@ -79,12 +72,12 @@ export const JoinScreen: React.FC<JoinScreenProps> = ({ initialCode = '', onShow
         }
       }
 
-      await joinSession(cleanCode, currentUser.uid, name.trim(), role, pinCode.trim());
+      await joinSession(cleanCode, currentUser.uid, name.trim());
 
       const localPayload: LocalParticipantSession = {
         code: cleanCode,
         name: name.trim(),
-        role,
+        role: 'meedoen',
         uid: currentUser.uid,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(localPayload));
@@ -96,11 +89,7 @@ export const JoinScreen: React.FC<JoinScreenProps> = ({ initialCode = '', onShow
           'Anonieme login staat nog niet aan in Firebase Console (Authentication → Sign-in method → Anonymous).'
         );
       } else if (msg.includes('Missing or insufficient permissions')) {
-        setError(
-          role === 'bestuur'
-            ? 'De Bestuur-pincode klopt niet of deelname is gesloten.'
-            : 'Toegang geweigerd. Controleer de sessiecode of vraag de host.'
-        );
+        setError('Toegang geweigerd. Controleer de sessiecode of vraag de host.');
       } else {
         setError(msg);
       }
@@ -114,7 +103,7 @@ export const JoinScreen: React.FC<JoinScreenProps> = ({ initialCode = '', onShow
       <div className="mb-6">
         <h2 className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">Meedoen aan sessie</h2>
         <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-          Vul de 6-cijferige code van het hoofdscherm in en kies hoe je meedoet.
+          Vul de 6-cijferige code van het hoofdscherm en je naam in. Je doet standaard mee als speler; de host kan je rol eventueel aanpassen.
         </p>
       </div>
 
@@ -144,79 +133,6 @@ export const JoinScreen: React.FC<JoinScreenProps> = ({ initialCode = '', onShow
             required
             className="w-full px-4 py-3 text-base bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-sky-500"
           />
-        </div>
-
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">Kies je rol</label>
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                setRole('meedoen');
-                setShowPinInput(false);
-              }}
-              className={`p-3.5 rounded-2xl border text-left transition-colors ${
-                role === 'meedoen'
-                  ? 'border-sky-600 bg-sky-50 dark:bg-sky-950/60 text-slate-900 dark:text-slate-100 ring-1 ring-sky-600'
-                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-              }`}
-            >
-              <Monitor className="w-5 h-5 text-sky-600 dark:text-sky-400 mb-1.5" />
-              <div className="text-sm font-bold">Meedoen</div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
-                Zie dia’s live + speel mee voor punten
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setRole('antwoord');
-                setShowPinInput(false);
-              }}
-              className={`p-3.5 rounded-2xl border text-left transition-colors ${
-                role === 'antwoord'
-                  ? 'border-rose-600 bg-rose-50 dark:bg-rose-950/60 text-slate-900 dark:text-slate-100 ring-1 ring-rose-600'
-                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-              }`}
-            >
-              <Smartphone className="w-5 h-5 text-rose-600 dark:text-rose-400 mb-1.5" />
-              <div className="text-sm font-bold">Antwoord</div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
-                Alleen grote antwoordknoppen
-              </div>
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              const next = !showPinInput;
-              setShowPinInput(next);
-              setRole(next ? 'bestuur' : 'meedoen');
-            }}
-            className="mt-2.5 w-full px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 flex items-center justify-center gap-1.5"
-          >
-            <Sliders className="w-3.5 h-3.5" />
-            {showPinInput ? 'Annuleer Bestuur-modus' : 'Meedoen als Bestuur (pincode vereist)'}
-          </button>
-
-          {showPinInput && (
-            <div className="mt-2 p-3.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-2xl space-y-2">
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                <KeyRound className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-                Bestuur-pincode
-              </label>
-              <input
-                type="password"
-                inputMode="numeric"
-                value={pinCode}
-                onChange={(e) => setPinCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                placeholder="Pincode van host"
-                className="w-full px-3 py-2 text-sm font-mono-tabular border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-xl"
-              />
-            </div>
-          )}
         </div>
 
         {error && (

@@ -697,6 +697,7 @@ export const BestuurRemote: React.FC<BestuurRemoteProps> = ({
                           <option value="meedoen">Meedoen</option>
                           <option value="antwoord">Antwoord</option>
                           <option value="bestuur">Bestuur</option>
+                          <option value="hoofdscherm">Hoofdscherm</option>
                         </select>
 
                         {!isMe && !isHost && (

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { CheckCircle2, KeyRound, RefreshCw, XCircle } from 'lucide-react';
-import { claimBestuurWithPin, submitAnswer } from '../services/sessionService';
+import { CheckCircle2, RefreshCw, XCircle } from 'lucide-react';
+import { submitAnswer } from '../services/sessionService';
 import { LiveQuestionData, ParticipantData, SessionData } from '../types/liveslides';
 import { ThemeToggleButton } from '../utils/theme';
 
@@ -29,9 +29,6 @@ export const AntwoordView: React.FC<AntwoordViewProps> = ({
   onManualRefresh,
 }) => {
   const [submitting, setSubmitting] = useState(false);
-  const [showPinModal, setShowPinModal] = useState(false);
-  const [pinInput, setPinInput] = useState('');
-  const [pinError, setPinError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const handleSelect = async (idx: number) => {
@@ -56,18 +53,6 @@ export const AntwoordView: React.FC<AntwoordViewProps> = ({
     }
   };
 
-  const handleClaimPin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPinError(null);
-    try {
-      await claimBestuurWithPin(code, participant.uid, pinInput);
-      setShowPinModal(false);
-      setPinInput('');
-    } catch {
-      setPinError('Pincode klopt niet.');
-    }
-  };
-
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white flex flex-col">
       <header className="px-4 py-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
@@ -79,14 +64,6 @@ export const AntwoordView: React.FC<AntwoordViewProps> = ({
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <ThemeToggleButton />
-          <button
-            type="button"
-            onClick={() => setShowPinModal(true)}
-            className="px-2.5 py-2 text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-xl inline-flex items-center gap-1"
-          >
-            <KeyRound className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Bestuur-pincode</span>
-          </button>
           <button
             type="button"
             onClick={onManualRefresh}
@@ -198,44 +175,6 @@ export const AntwoordView: React.FC<AntwoordViewProps> = ({
           </div>
         )}
       </main>
-
-      {showPinModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-sm">
-            <h3 className="text-base font-bold mb-2">Bestuur-pincode invoeren</h3>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mb-4">
-              Met de juiste pincode krijgt dit apparaat direct de Bestuur-afstandsbediening.
-            </p>
-            <form onSubmit={handleClaimPin} className="space-y-3">
-              <input
-                type="password"
-                inputMode="numeric"
-                value={pinInput}
-                onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                placeholder="Pincode"
-                required
-                className="w-full px-3 py-2.5 text-sm font-mono-tabular bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
-              />
-              {pinError && <p className="text-xs text-rose-600 dark:text-rose-400">{pinError}</p>}
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowPinModal(false)}
-                  className="px-3.5 py-2 text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl"
-                >
-                  Annuleren
-                </button>
-                <button
-                  type="submit"
-                  className="px-3.5 py-2 text-xs font-semibold bg-sky-600 text-white rounded-xl"
-                >
-                  Bevestigen
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

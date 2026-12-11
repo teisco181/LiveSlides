@@ -216,9 +216,9 @@ const HomePortal: React.FC<HomePortalProps> = ({
             </div>
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
               <Users className="w-5 h-5 text-rose-600 dark:text-rose-400 mb-2" />
-              <div className="text-sm font-bold text-slate-900 dark:text-slate-100">3 live rollen</div>
+              <div className="text-sm font-bold text-slate-900 dark:text-slate-100">4 live rollen</div>
               <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Bestuur, Antwoord en Meedoen synchroon met hoofdscherm
+                Meedoen, Antwoord, Bestuur en Hoofdscherm beheerd door de host
               </div>
             </div>
           </div>

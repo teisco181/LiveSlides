@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { CheckCircle2, KeyRound, RefreshCw, Trophy, XCircle } from 'lucide-react';
-import { claimBestuurWithPin, submitAnswer } from '../services/sessionService';
+import { CheckCircle2, RefreshCw, Trophy, XCircle } from 'lucide-react';
+import { submitAnswer } from '../services/sessionService';
 import {
   LiveDisplayData,
   LiveQuestionData,
@@ -37,9 +37,6 @@ export const MeedoenView: React.FC<MeedoenViewProps> = ({
   onManualRefresh,
 }) => {
   const [submitting, setSubmitting] = useState(false);
-  const [showPinModal, setShowPinModal] = useState(false);
-  const [pinInput, setPinInput] = useState('');
-  const [pinError, setPinError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const handleSelect = async (idx: number) => {
@@ -61,18 +58,6 @@ export const MeedoenView: React.FC<MeedoenViewProps> = ({
       setSubmitError('Antwoord versturen mislukt.');
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const handleClaimPin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPinError(null);
-    try {
-      await claimBestuurWithPin(code, participant.uid, pinInput);
-      setShowPinModal(false);
-      setPinInput('');
-    } catch {
-      setPinError('Pincode klopt niet.');
     }
   };
 
@@ -100,14 +85,6 @@ export const MeedoenView: React.FC<MeedoenViewProps> = ({
             </div>
           )}
           <ThemeToggleButton />
-          <button
-            type="button"
-            onClick={() => setShowPinModal(true)}
-            className="p-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl text-slate-700 dark:text-slate-300"
-            title="Bestuur-pincode"
-          >
-            <KeyRound className="w-4 h-4" />
-          </button>
           <button
             type="button"
             onClick={onManualRefresh}
@@ -247,44 +224,6 @@ export const MeedoenView: React.FC<MeedoenViewProps> = ({
           </>
         )}
       </main>
-
-      {showPinModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-sm">
-            <h3 className="text-base font-bold mb-2">Bestuur-pincode invoeren</h3>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mb-4">
-              Met de pincode van de host wordt dit apparaat gepromoveerd naar Bestuur.
-            </p>
-            <form onSubmit={handleClaimPin} className="space-y-3">
-              <input
-                type="password"
-                inputMode="numeric"
-                value={pinInput}
-                onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                placeholder="Pincode"
-                required
-                className="w-full px-3 py-2.5 text-sm font-mono-tabular bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
-              />
-              {pinError && <p className="text-xs text-rose-600 dark:text-rose-400">{pinError}</p>}
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowPinModal(false)}
-                  className="px-3.5 py-2 text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl"
-                >
-                  Annuleren
-                </button>
-                <button
-                  type="submit"
-                  className="px-3.5 py-2 text-xs font-semibold bg-sky-600 text-white rounded-xl"
-                >
-                  Bevestigen
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

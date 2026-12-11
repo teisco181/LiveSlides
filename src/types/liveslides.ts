@@ -1,7 +1,7 @@
 import { Timestamp } from 'firebase/firestore';
 
 export type SlideType = 'content' | 'question' | 'answer_sheet' | 'scoreboard';
-export type ParticipantRole = 'antwoord' | 'meedoen' | 'bestuur';
+export type ParticipantRole = 'antwoord' | 'meedoen' | 'bestuur' | 'hoofdscherm';
 export type QuestionType = 'abcd' | 'two_options';
 export type QuestionStatus = 'wachtend' | 'gestart' | 'beëindigd';
 export type ScreenMode = 'join' | 'slide' | 'black';

@@ -130,7 +130,7 @@
       "properties": {
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "name": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "role": { "type": "string", "enum": ["antwoord", "meedoen", "bestuur"] },
+        "role": { "type": "string", "enum": ["antwoord", "meedoen", "bestuur", "hoofdscherm"] },
         "score": { "type": "number" },
         "lastRank": { "type": "number" },
         "lastDelta": { "type": "number" },
@@ -151,7 +151,7 @@
         "questionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "selectedIndex": { "type": "number" },
         "participantName": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "participantRole": { "type": "string", "enum": ["antwoord", "meedoen", "bestuur"] },
+        "participantRole": { "type": "string", "enum": ["antwoord", "meedoen", "bestuur", "hoofdscherm"] },
         "answeredAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "questionId", "selectedIndex", "participantName", "participantRole", "answeredAt"]
