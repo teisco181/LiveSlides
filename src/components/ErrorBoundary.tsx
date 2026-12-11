@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { navigateTo } from '../utils/routing';
 
 interface State {
   hasError: boolean;
@@ -39,8 +40,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
               type="button"
               onClick={() => {
                 this.setState({ hasError: false, message: '' });
-                window.history.pushState({}, '', '/');
-                window.dispatchEvent(new PopStateEvent('popstate'));
+                navigateTo('/');
               }}
               className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-900 dark:bg-sky-600 text-white text-sm font-semibold rounded-xl hover:bg-slate-800 dark:hover:bg-sky-700 transition-colors"
             >

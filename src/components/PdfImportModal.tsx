@@ -9,11 +9,9 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import {
-  buildSlidesFromParsedPages,
+import type {
   ParsedPdfPage,
   ParsedPdfResult,
-  parsePdfDocument,
   PdfImportMode,
 } from '../services/pdfImportService';
 import { SlideData } from '../types/liveslides';
@@ -71,6 +69,7 @@ export const PdfImportModal: React.FC<PdfImportModalProps> = ({
     setParsing(true);
     setProgress({ done: 0, total: 1 });
     try {
+      const { parsePdfDocument } = await import('../services/pdfImportService');
       const result = await parsePdfDocument(file, (done, total) => setProgress({ done, total }));
       setParsed(result);
       setPages(result.pages);
@@ -100,6 +99,7 @@ export const PdfImportModal: React.FC<PdfImportModalProps> = ({
     setErrorMsg(null);
     setProgress({ done: 0, total: selectedCount });
     try {
+      const { buildSlidesFromParsedPages } = await import('../services/pdfImportService');
       const slides = await buildSlidesFromParsedPages(pages, ownerUid, importMode, (done, total) =>
         setProgress({ done, total })
       );

@@ -35,18 +35,44 @@ export default function App() {
   });
 
   useEffect(() => {
-    testConnection().then((ok) => {
-      if (!ok) setConnectionWarning(true);
-    });
-    const unsub = onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      setAuthReady(true);
-    });
-    const onPop = () => setRoute(parseRoute());
-    window.addEventListener('popstate', onPop);
+    let settled = false;
+    const markReady = () => {
+      if (!settled) {
+        settled = true;
+        setAuthReady(true);
+      }
+    };
+
+    const fallbackTimer = window.setTimeout(markReady, 3000);
+
+    testConnection()
+      .then((ok) => {
+        if (!ok) setConnectionWarning(true);
+      })
+      .catch(() => {
+        setConnectionWarning(true);
+      });
+
+    const unsub = onAuthStateChanged(
+      auth,
+      (u) => {
+        setUser(u);
+        markReady();
+      },
+      () => {
+        setConnectionWarning(true);
+        markReady();
+      }
+    );
+
+    const onRouteChange = () => setRoute(parseRoute());
+    window.addEventListener('popstate', onRouteChange);
+    window.addEventListener('hashchange', onRouteChange);
     return () => {
+      window.clearTimeout(fallbackTimer);
       unsub();
-      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('popstate', onRouteChange);
+      window.removeEventListener('hashchange', onRouteChange);
     };
   }, []);
 

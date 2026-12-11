@@ -19,6 +19,7 @@ import {
   SessionData,
 } from '../types/liveslides';
 import { ThemeToggleButton } from '../utils/theme';
+import { buildJoinUrl } from '../utils/routing';
 import { SlideCanvasRenderer } from './SlideCanvasRenderer';
 
 interface HoofdschermParticipantViewProps {
@@ -94,7 +95,7 @@ export const HoofdschermParticipantView: React.FC<HoofdschermParticipantViewProp
   }
 
   const activeParticipants = participants.filter((p) => !p.removed);
-  const joinUrl = `${window.location.origin}/?join=${code}`;
+  const joinUrl = buildJoinUrl(code);
   const currentQuestionAnswersCount = liveQuestion
     ? answers.filter((a) => a.questionId === liveQuestion.questionId).length
     : 0;

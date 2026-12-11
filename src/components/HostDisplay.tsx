@@ -41,7 +41,7 @@ import {
   SessionData,
   SlideData,
 } from '../types/liveslides';
-import { navigateTo } from '../utils/routing';
+import { buildJoinUrl, navigateTo } from '../utils/routing';
 import { ThemeToggleButton } from '../utils/theme';
 import { ConfirmModal } from './ConfirmModal';
 import { SlideCanvasRenderer } from './SlideCanvasRenderer';
@@ -202,7 +202,7 @@ export const HostDisplay: React.FC<HostDisplayProps> = ({ code, user }) => {
   }, [code, session, user.uid, liveDisplay, orderedDeck, answers, answerKeyMap, participants]);
 
   const activeParticipants = participants.filter((p) => !p.removed);
-  const joinUrl = `${window.location.origin}/?join=${code}`;
+  const joinUrl = buildJoinUrl(code);
 
   const currentQuestionAnswersCount = liveQuestion
     ? answers.filter((a) => a.questionId === liveQuestion.questionId).length

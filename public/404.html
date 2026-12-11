@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LiveSlides</title>
+    <script>
+      (function () {
+        var l = window.location;
+        var match = l.pathname.match(/^(.*?)(\/(?:editor\/[^/?#]+|host\/[0-9]{6}|play\/[0-9]{6}))\/?$/);
+        if (match) {
+          var base = match[1] ? match[1].replace(/\/+$/, '') + '/' : '/';
+          var route = match[2];
+          l.replace(l.origin + base + (l.search || '') + '#' + route);
+          return;
+        }
+        var parts = l.pathname.split('/').filter(Boolean);
+        var fallbackBase = parts.length > 0 ? '/' + parts[0] + '/' : '/';
+        l.replace(l.origin + fallbackBase + (l.search || '') + (l.hash || ''));
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>
