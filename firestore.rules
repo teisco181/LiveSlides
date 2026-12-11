@@ -1,0 +1,639 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isHostAccount() {
+      return isSignedIn()
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSessionCode(code) {
+      return code is string
+        && code.size() == 6
+        && code.matches('^[0-9]{6}$');
+    }
+
+    function isSessionHost(code) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/sessions/$(code))
+        && get(/databases/$(database)/documents/sessions/$(code)).data.hostUid == request.auth.uid;
+    }
+
+    function isActiveParticipant(code) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/sessions/$(code)/participants/$(request.auth.uid))
+        && get(/databases/$(database)/documents/sessions/$(code)/participants/$(request.auth.uid)).data.removed == false;
+    }
+
+    function participantRole(code) {
+      return get(/databases/$(database)/documents/sessions/$(code)/participants/$(request.auth.uid)).data.role;
+    }
+
+    function isBestuur(code) {
+      return isActiveParticipant(code) && participantRole(code) == 'bestuur';
+    }
+
+    function isMeedoen(code) {
+      return isActiveParticipant(code) && participantRole(code) == 'meedoen';
+    }
+
+    function isPresentationOwner(presentationId) {
+      return isHostAccount()
+        && exists(/databases/$(database)/documents/presentations/$(presentationId))
+        && get(/databases/$(database)/documents/presentations/$(presentationId)).data.ownerUid == request.auth.uid;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidPresentation(data) {
+      return data.keys().hasAll([
+          'title', 'ownerUid', 'ownerName', 'slideOrder',
+          'defaultPointsEnabled', 'defaultSpeedBonus',
+          'defaultAllowChangeAnswer', 'defaultSendQuestionToAnswerRole',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'ownerUid', 'ownerName', 'slideOrder',
+          'defaultPointsEnabled', 'defaultSpeedBonus',
+          'defaultAllowChangeAnswer', 'defaultSendQuestionToAnswerRole',
+          'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.ownerUid is string && isValidId(data.ownerUid)
+        && data.ownerName is string && data.ownerName.size() <= 120
+        && data.slideOrder is list && data.slideOrder.size() <= 200
+        && (data.slideOrder.size() == 0 || (data.slideOrder[0] is string && data.slideOrder[0].size() <= 128))
+        && data.defaultPointsEnabled is bool
+        && data.defaultSpeedBonus is bool
+        && data.defaultAllowChangeAnswer is bool
+        && data.defaultSendQuestionToAnswerRole is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSlide(data) {
+      return data.keys().hasAll([
+          'id', 'type', 'title', 'backgroundColor', 'backgroundImage',
+          'elements', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'type', 'title', 'backgroundColor', 'backgroundImage',
+          'elements', 'questionConfig', 'answerSheetConfig', 'scoreboardConfig',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.type in ['content', 'question', 'answer_sheet', 'scoreboard']
+        && data.title is string && data.title.size() <= 140
+        && data.backgroundColor is string && data.backgroundColor.size() <= 32
+        && data.backgroundImage is string && data.backgroundImage.size() <= 2048
+        && data.elements is list && data.elements.size() <= 80
+        && (data.elements.size() == 0 || data.elements[0] is map)
+        && (!('questionConfig' in data) || data.questionConfig is map)
+        && (!('answerSheetConfig' in data) || data.answerSheetConfig is map)
+        && (!('scoreboardConfig' in data) || data.scoreboardConfig is map)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSession(data) {
+      return data.keys().hasAll([
+          'code', 'presentationId', 'presentationTitle', 'hostUid',
+          'status', 'hostSlideIndex', 'hostSlideId', 'slideCount', 'slideOrder',
+          'blackScreen', 'screenMode', 'isJoinOpen', 'settings',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code', 'presentationId', 'presentationTitle', 'hostUid',
+          'status', 'hostSlideIndex', 'hostSlideId', 'slideCount', 'slideOrder',
+          'blackScreen', 'screenMode', 'isJoinOpen', 'settings',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidSessionCode(data.code)
+        && isValidId(data.presentationId)
+        && data.presentationTitle is string && data.presentationTitle.size() <= 120
+        && isValidId(data.hostUid)
+        && data.status in ['waiting', 'active', 'ended']
+        && data.hostSlideIndex is number && data.hostSlideIndex >= 0 && data.hostSlideIndex <= 500
+        && data.hostSlideId is string && data.hostSlideId.size() <= 128
+        && data.slideCount is number && data.slideCount >= 0 && data.slideCount <= 500
+        && data.slideOrder is list && data.slideOrder.size() <= 200
+        && (data.slideOrder.size() == 0 || (data.slideOrder[0] is string && data.slideOrder[0].size() <= 128))
+        && data.blackScreen is bool
+        && data.screenMode in ['join', 'slide', 'black']
+        && data.isJoinOpen is bool
+        && data.settings is map
+        && data.settings.keys().hasAll([
+          'pointsEnabled', 'speedBonusEnabled', 'allowChangeAnswer', 'sendQuestionToAnswerRole'
+        ])
+        && data.settings.keys().hasOnly([
+          'pointsEnabled', 'speedBonusEnabled', 'allowChangeAnswer', 'sendQuestionToAnswerRole'
+        ])
+        && data.settings.pointsEnabled is bool
+        && data.settings.speedBonusEnabled is bool
+        && data.settings.allowChangeAnswer is bool
+        && data.settings.sendQuestionToAnswerRole is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLiveDisplay(data) {
+      return data.keys().hasAll([
+          'slideId', 'slideIndex', 'type', 'title',
+          'backgroundColor', 'backgroundImage', 'elements', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'slideId', 'slideIndex', 'type', 'title',
+          'backgroundColor', 'backgroundImage', 'elements',
+          'questionPrompt', 'questionImage', 'questionOptions', 'questionType',
+          'answerSheetResults', 'scoreboardEntries', 'updatedAt'
+        ])
+        && data.slideId is string && data.slideId.size() >= 1 && data.slideId.size() <= 128
+        && data.slideIndex is number && data.slideIndex >= 0 && data.slideIndex <= 500
+        && data.type in ['content', 'question', 'answer_sheet', 'scoreboard']
+        && data.title is string && data.title.size() <= 140
+        && data.backgroundColor is string && data.backgroundColor.size() <= 32
+        && data.backgroundImage is string && data.backgroundImage.size() <= 2048
+        && data.elements is list && data.elements.size() <= 80
+        && (!('questionPrompt' in data) || (data.questionPrompt is string && data.questionPrompt.size() <= 400))
+        && (!('questionImage' in data) || (data.questionImage is string && data.questionImage.size() <= 2048))
+        && (!('questionOptions' in data) || (data.questionOptions is list && data.questionOptions.size() <= 4))
+        && (!('questionType' in data) || (data.questionType is string && data.questionType.size() <= 32))
+        && (!('answerSheetResults' in data) || (data.answerSheetResults is list && data.answerSheetResults.size() <= 50))
+        && (!('scoreboardEntries' in data) || (data.scoreboardEntries is list && data.scoreboardEntries.size() <= 20))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLiveQuestion(data) {
+      return data.keys().hasAll([
+          'questionId', 'slideIndex', 'questionType', 'prompt',
+          'options', 'status', 'allowChangeAnswer', 'pointsEnabled',
+          'speedBonusEnabled', 'timeLimitSec', 'correctIndex',
+          'startedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'questionId', 'slideIndex', 'questionType', 'prompt',
+          'options', 'status', 'allowChangeAnswer', 'pointsEnabled',
+          'speedBonusEnabled', 'timeLimitSec', 'correctIndex',
+          'startedAt', 'endedAt', 'updatedAt'
+        ])
+        && isValidId(data.questionId)
+        && data.slideIndex is number && data.slideIndex >= 0 && data.slideIndex <= 500
+        && data.questionType in ['abcd', 'two_options']
+        && data.prompt is string && data.prompt.size() <= 400
+        && data.options is list && data.options.size() >= 2 && data.options.size() <= 4
+        && data.options[0] is map
+        && data.status in ['gestart', 'beëindigd']
+        && data.allowChangeAnswer is bool
+        && data.pointsEnabled is bool
+        && data.speedBonusEnabled is bool
+        && data.timeLimitSec is number && data.timeLimitSec >= 0 && data.timeLimitSec <= 600
+        && data.correctIndex is number
+        && (
+          (data.status == 'gestart' && data.correctIndex == -1) ||
+          (data.status == 'beëindigd' && data.correctIndex >= 0 && data.correctIndex <= 3)
+        )
+        && data.startedAt is timestamp
+        && (!('endedAt' in data) || data.endedAt == null || data.endedAt is timestamp)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnswerKeySecret(data) {
+      return data.keys().hasAll(['answersBySlide', 'updatedAt'])
+        && data.keys().hasOnly(['answersBySlide', 'updatedAt'])
+        && data.answersBySlide is map
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPinSecret(data) {
+      return data.keys().hasAll(['pinHash', 'updatedAt'])
+        && data.keys().hasOnly(['pinHash', 'updatedAt'])
+        && data.pinHash is string
+        && data.pinHash.size() == 64
+        && data.pinHash.matches('^[a-f0-9]{64}$')
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidParticipant(data) {
+      return data.keys().hasAll([
+          'uid', 'name', 'role', 'score', 'lastRank',
+          'lastDelta', 'lastResult', 'removed', 'lastSeen', 'joinedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'name', 'role', 'score', 'lastRank',
+          'lastDelta', 'lastResult', 'removed', 'pinProof',
+          'lastSeen', 'joinedAt'
+        ])
+        && isValidId(data.uid)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 40
+        && data.role in ['antwoord', 'meedoen', 'bestuur']
+        && data.score is number && data.score >= 0 && data.score <= 10000000
+        && data.lastRank is number && data.lastRank >= 0 && data.lastRank <= 10000
+        && data.lastDelta is number && data.lastDelta >= 0 && data.lastDelta <= 100000
+        && data.lastResult in ['none', 'correct', 'wrong']
+        && data.removed is bool
+        && (!('pinProof' in data) || (data.pinProof is string && data.pinProof.size() <= 64))
+        && data.lastSeen is timestamp
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidAnswer(data) {
+      return data.keys().hasAll([
+          'uid', 'questionId', 'selectedIndex',
+          'participantName', 'participantRole', 'answeredAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'questionId', 'selectedIndex',
+          'participantName', 'participantRole', 'answeredAt'
+        ])
+        && isValidId(data.uid)
+        && isValidId(data.questionId)
+        && data.selectedIndex is number && data.selectedIndex >= 0 && data.selectedIndex <= 3
+        && data.participantName is string && data.participantName.size() >= 1 && data.participantName.size() <= 40
+        && data.participantRole in ['antwoord', 'meedoen', 'bestuur']
+        && data.answeredAt is timestamp;
+    }
+
+    // --- Presentations ---
+    match /presentations/{presentationId} {
+      allow get: if isHostAccount()
+        && isValidId(presentationId)
+        && existing().ownerUid == request.auth.uid;
+
+      allow list: if isHostAccount()
+        && resource.data.ownerUid == request.auth.uid;
+
+      allow create: if isHostAccount()
+        && isValidId(presentationId)
+        && isValidPresentation(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isHostAccount()
+        && isValidId(presentationId)
+        && isValidPresentation(incoming())
+        && existing().ownerUid == request.auth.uid
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'slideOrder', 'defaultPointsEnabled', 'defaultSpeedBonus',
+          'defaultAllowChangeAnswer', 'defaultSendQuestionToAnswerRole', 'updatedAt'
+        ]);
+
+      allow delete: if isHostAccount()
+        && isValidId(presentationId)
+        && existing().ownerUid == request.auth.uid;
+
+      match /slides/{slideId} {
+        allow get: if isValidId(presentationId)
+          && isValidId(slideId)
+          && isPresentationOwner(presentationId);
+
+        allow list: if isValidId(presentationId)
+          && isPresentationOwner(presentationId);
+
+        allow create: if isValidId(presentationId)
+          && isValidId(slideId)
+          && isValidSlide(incoming())
+          && incoming().id == slideId
+          && incoming().updatedAt == request.time
+          && isPresentationOwner(presentationId);
+
+        allow update: if isValidId(presentationId)
+          && isValidId(slideId)
+          && isValidSlide(incoming())
+          && incoming().id == existing().id
+          && incoming().updatedAt == request.time
+          && isPresentationOwner(presentationId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'type', 'title', 'backgroundColor', 'backgroundImage', 'elements',
+            'questionConfig', 'answerSheetConfig', 'scoreboardConfig', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(presentationId)
+          && isValidId(slideId)
+          && isPresentationOwner(presentationId);
+      }
+    }
+
+    // --- Sessions ---
+    match /sessions/{code} {
+      allow get: if isSignedIn() && isValidSessionCode(code);
+
+      allow list: if isHostAccount()
+        && resource.data.hostUid == request.auth.uid;
+
+      allow create: if isHostAccount()
+        && isValidSessionCode(code)
+        && isValidSession(incoming())
+        && incoming().code == code
+        && incoming().hostUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidSessionCode(code)
+        && isValidSession(incoming())
+        && existing().status != 'ended'
+        && incoming().code == existing().code
+        && incoming().hostUid == existing().hostUid
+        && incoming().presentationId == existing().presentationId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isSessionHost(code) || isBestuur(code))
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'hostSlideIndex', 'hostSlideId',
+          'blackScreen', 'screenMode', 'isJoinOpen', 'settings', 'updatedAt'
+        ]);
+
+      allow delete: if isHostAccount()
+        && isValidSessionCode(code)
+        && existing().hostUid == request.auth.uid;
+
+      // Full presentation deck: strictly host and Bestuur
+      match /deck/{slideId} {
+        allow get: if isValidSessionCode(code)
+          && isValidId(slideId)
+          && (isSessionHost(code) || isBestuur(code));
+
+        allow list: if isValidSessionCode(code)
+          && (isSessionHost(code) || isBestuur(code));
+
+        allow create: if isHostAccount()
+          && isValidSessionCode(code)
+          && isValidId(slideId)
+          && isValidSlide(incoming())
+          && incoming().id == slideId
+          && incoming().updatedAt == request.time
+          && isSessionHost(code);
+
+        allow update: if isHostAccount()
+          && isValidSessionCode(code)
+          && isValidId(slideId)
+          && isValidSlide(incoming())
+          && incoming().id == existing().id
+          && incoming().updatedAt == request.time
+          && isSessionHost(code)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'type', 'title', 'backgroundColor', 'backgroundImage', 'elements',
+            'questionConfig', 'answerSheetConfig', 'scoreboardConfig', 'updatedAt'
+          ]);
+
+        allow delete: if isHostAccount()
+          && isValidSessionCode(code)
+          && isValidId(slideId)
+          && isSessionHost(code);
+      }
+
+      // Live Display: strictly host, Bestuur, and Meedoen (NEVER Antwoord)
+      match /live/display {
+        allow get: if isValidSessionCode(code)
+          && (isSessionHost(code) || isBestuur(code) || isMeedoen(code));
+
+        allow list: if false;
+
+        allow create: if isSignedIn()
+          && isValidSessionCode(code)
+          && isValidLiveDisplay(incoming())
+          && incoming().updatedAt == request.time
+          && (isSessionHost(code) || isBestuur(code));
+
+        allow update: if isSignedIn()
+          && isValidSessionCode(code)
+          && isValidLiveDisplay(incoming())
+          && incoming().updatedAt == request.time
+          && (isSessionHost(code) || isBestuur(code))
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'slideId', 'slideIndex', 'type', 'title',
+            'backgroundColor', 'backgroundImage', 'elements',
+            'questionPrompt', 'questionImage', 'questionOptions', 'questionType',
+            'answerSheetResults', 'scoreboardEntries', 'updatedAt'
+          ]);
+
+        allow delete: if isSignedIn()
+          && isValidSessionCode(code)
+          && (isSessionHost(code) || isBestuur(code));
+      }
+
+      // Live Question: readable by host and all active participants; answer key hidden while gestart
+      match /live/question {
+        allow get: if isValidSessionCode(code)
+          && (isSessionHost(code) || isActiveParticipant(code));
+
+        allow list: if false;
+
+        allow create: if isSignedIn()
+          && isValidSessionCode(code)
+          && isValidLiveQuestion(incoming())
+          && incoming().startedAt == request.time
+          && incoming().updatedAt == request.time
+          && (isSessionHost(code) || isBestuur(code));
+
+        allow update: if isSignedIn()
+          && isValidSessionCode(code)
+          && isValidLiveQuestion(incoming())
+          && incoming().updatedAt == request.time
+          && (isSessionHost(code) || isBestuur(code))
+          && (
+            (incoming().questionId == existing().questionId
+              && incoming().startedAt == existing().startedAt
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'correctIndex', 'endedAt', 'updatedAt', 'prompt', 'allowChangeAnswer'
+              ]))
+            || (incoming().startedAt == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'questionId', 'slideIndex', 'questionType', 'prompt',
+                'options', 'status', 'allowChangeAnswer', 'pointsEnabled',
+                'speedBonusEnabled', 'timeLimitSec', 'correctIndex',
+                'startedAt', 'endedAt', 'updatedAt'
+              ]))
+          );
+
+        allow delete: if isSignedIn()
+          && isValidSessionCode(code)
+          && (isSessionHost(code) || isBestuur(code));
+      }
+
+      // Secrets: answerKey readable by host & Bestuur; pin readable ONLY by host
+      match /secrets/answerKey {
+        allow get: if isValidSessionCode(code)
+          && (isSessionHost(code) || isBestuur(code));
+
+        allow list: if false;
+
+        allow create, update: if isHostAccount()
+          && isValidSessionCode(code)
+          && isValidAnswerKeySecret(incoming())
+          && incoming().updatedAt == request.time
+          && isSessionHost(code);
+
+        allow delete: if isHostAccount()
+          && isValidSessionCode(code)
+          && isSessionHost(code);
+      }
+
+      match /secrets/pin {
+        allow get: if isValidSessionCode(code)
+          && isSessionHost(code);
+
+        allow list: if false;
+
+        allow create, update: if isHostAccount()
+          && isValidSessionCode(code)
+          && isValidPinSecret(incoming())
+          && incoming().updatedAt == request.time
+          && isSessionHost(code);
+
+        allow delete: if isHostAccount()
+          && isValidSessionCode(code)
+          && isSessionHost(code);
+      }
+
+      // Participants: self read/heartbeat/PIN-claim; host & Bestuur read/list/manage roles & scores
+      match /participants/{uid} {
+        allow get: if isValidSessionCode(code)
+          && isValidId(uid)
+          && (isSessionHost(code) || isBestuur(code) || (isSignedIn() && request.auth.uid == uid));
+
+        allow list: if isValidSessionCode(code)
+          && (isSessionHost(code) || isBestuur(code));
+
+        allow create: if isSignedIn()
+          && isValidSessionCode(code)
+          && isValidId(uid)
+          && request.auth.uid == uid
+          && isValidParticipant(incoming())
+          && incoming().uid == uid
+          && incoming().score == 0
+          && incoming().lastRank == 0
+          && incoming().lastDelta == 0
+          && incoming().lastResult == 'none'
+          && incoming().removed == false
+          && incoming().lastSeen == request.time
+          && incoming().joinedAt == request.time
+          && exists(/databases/$(database)/documents/sessions/$(code))
+          && get(/databases/$(database)/documents/sessions/$(code)).data.status != 'ended'
+          && get(/databases/$(database)/documents/sessions/$(code)).data.isJoinOpen == true
+          && (
+            incoming().role in ['antwoord', 'meedoen']
+            || (incoming().role == 'bestuur'
+              && ('pinProof' in incoming())
+              && incoming().pinProof == get(/databases/$(database)/documents/sessions/$(code)/secrets/pin).data.pinHash)
+          );
+
+        allow update: if isSignedIn()
+          && isValidSessionCode(code)
+          && isValidId(uid)
+          && isValidParticipant(incoming())
+          && incoming().uid == existing().uid
+          && incoming().joinedAt == existing().joinedAt
+          && (
+            // Action 1: Self heartbeat & name update (only if not removed)
+            (request.auth.uid == uid
+              && existing().removed == false
+              && incoming().role == existing().role
+              && incoming().score == existing().score
+              && incoming().lastRank == existing().lastRank
+              && incoming().lastDelta == existing().lastDelta
+              && incoming().lastResult == existing().lastResult
+              && incoming().removed == false
+              && incoming().lastSeen == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'lastSeen', 'pinProof']))
+            // Action 2: Self upgrade to bestuur using verified PIN hash
+            || (request.auth.uid == uid
+              && existing().removed == false
+              && incoming().role == 'bestuur'
+              && ('pinProof' in incoming())
+              && incoming().pinProof == get(/databases/$(database)/documents/sessions/$(code)/secrets/pin).data.pinHash
+              && incoming().score == existing().score
+              && incoming().lastRank == existing().lastRank
+              && incoming().lastDelta == existing().lastDelta
+              && incoming().lastResult == existing().lastResult
+              && incoming().removed == false
+              && incoming().lastSeen == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'pinProof', 'lastSeen']))
+            // Action 3: Host or Bestuur updates participant (cannot change own role or host role)
+            || ((isSessionHost(code) || isBestuur(code))
+              && (incoming().role == existing().role
+                || (uid != request.auth.uid
+                  && uid != get(/databases/$(database)/documents/sessions/$(code)).data.hostUid))
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'name', 'role', 'score', 'lastRank', 'lastDelta', 'lastResult', 'removed'
+              ]))
+          );
+
+        allow delete: if isValidSessionCode(code)
+          && isValidId(uid)
+          && (isSessionHost(code) || isBestuur(code));
+      }
+
+      // Answers: participant creates own answer ONLY when live/question.status == 'gestart'
+      match /answers/{answerId} {
+        allow get: if isValidSessionCode(code)
+          && isValidId(answerId)
+          && (isSessionHost(code) || isBestuur(code) || (isSignedIn() && existing().uid == request.auth.uid));
+
+        allow list: if isValidSessionCode(code)
+          && (isSessionHost(code) || isBestuur(code));
+
+        allow create: if isSignedIn()
+          && isValidSessionCode(code)
+          && isValidId(answerId)
+          && isValidAnswer(incoming())
+          && incoming().uid == request.auth.uid
+          && answerId == request.auth.uid + '_' + incoming().questionId
+          && incoming().answeredAt == request.time
+          && isActiveParticipant(code)
+          && exists(/databases/$(database)/documents/sessions/$(code)/live/question)
+          && get(/databases/$(database)/documents/sessions/$(code)/live/question).data.status == 'gestart'
+          && get(/databases/$(database)/documents/sessions/$(code)/live/question).data.questionId == incoming().questionId;
+
+        allow update: if isSignedIn()
+          && isValidSessionCode(code)
+          && isValidId(answerId)
+          && isValidAnswer(incoming())
+          && incoming().uid == existing().uid
+          && incoming().uid == request.auth.uid
+          && incoming().questionId == existing().questionId
+          && answerId == request.auth.uid + '_' + incoming().questionId
+          && incoming().answeredAt == request.time
+          && isActiveParticipant(code)
+          && exists(/databases/$(database)/documents/sessions/$(code)/live/question)
+          && get(/databases/$(database)/documents/sessions/$(code)/live/question).data.status == 'gestart'
+          && get(/databases/$(database)/documents/sessions/$(code)/live/question).data.allowChangeAnswer == true
+          && get(/databases/$(database)/documents/sessions/$(code)/live/question).data.questionId == incoming().questionId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'selectedIndex', 'answeredAt', 'participantName', 'participantRole'
+          ]);
+
+        allow delete: if isValidSessionCode(code)
+          && isValidId(answerId)
+          && (isSessionHost(code) || isBestuur(code));
+      }
+    }
+  }
+}

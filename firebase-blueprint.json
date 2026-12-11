@@ -1,0 +1,202 @@
+{
+  "entities": {
+    "Presentation": {
+      "title": "Presentation",
+      "description": "A slide deck created by a host containing slides and default quiz settings.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "maxLength": 120 },
+        "slideOrder": { "type": "array" },
+        "defaultPointsEnabled": { "type": "boolean" },
+        "defaultSpeedBonus": { "type": "boolean" },
+        "defaultAllowChangeAnswer": { "type": "boolean" },
+        "defaultSendQuestionToAnswerRole": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "ownerUid", "slideOrder", "createdAt", "updatedAt"]
+    },
+    "Slide": {
+      "title": "Slide",
+      "description": "A single slide inside a presentation or session deck.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["content", "question", "answer_sheet", "scoreboard"] },
+        "title": { "type": "string", "maxLength": 140 },
+        "backgroundColor": { "type": "string", "maxLength": 32 },
+        "backgroundImage": { "type": "string", "maxLength": 2048 },
+        "elements": { "type": "array" },
+        "questionConfig": { "type": "object" },
+        "answerSheetConfig": { "type": "object" },
+        "scoreboardConfig": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "type", "title", "backgroundColor", "elements", "updatedAt"]
+    },
+    "Session": {
+      "title": "Session",
+      "description": "Live presentation session metadata and current screen state.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[0-9]{6}$" },
+        "presentationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "presentationTitle": { "type": "string", "maxLength": 120 },
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["waiting", "active", "ended"] },
+        "hostSlideIndex": { "type": "number" },
+        "hostSlideId": { "type": "string", "maxLength": 128 },
+        "slideCount": { "type": "number" },
+        "slideOrder": { "type": "array" },
+        "blackScreen": { "type": "boolean" },
+        "screenMode": { "type": "string", "enum": ["join", "slide", "black"] },
+        "isJoinOpen": { "type": "boolean" },
+        "settings": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "presentationId", "presentationTitle", "hostUid", "status", "hostSlideIndex", "hostSlideId", "slideCount", "slideOrder", "blackScreen", "screenMode", "isJoinOpen", "settings", "createdAt", "updatedAt"]
+    },
+    "LiveDisplay": {
+      "title": "LiveDisplay",
+      "description": "Currently released slide content visible to host, Bestuur, and Meedoen.",
+      "type": "object",
+      "properties": {
+        "slideId": { "type": "string", "maxLength": 128 },
+        "slideIndex": { "type": "number" },
+        "type": { "type": "string", "enum": ["content", "question", "answer_sheet", "scoreboard"] },
+        "title": { "type": "string", "maxLength": 140 },
+        "backgroundColor": { "type": "string", "maxLength": 32 },
+        "backgroundImage": { "type": "string", "maxLength": 2048 },
+        "elements": { "type": "array" },
+        "questionPrompt": { "type": "string", "maxLength": 400 },
+        "questionImage": { "type": "string", "maxLength": 2048 },
+        "questionOptions": { "type": "array" },
+        "questionType": { "type": "string", "maxLength": 32 },
+        "answerSheetResults": { "type": "array" },
+        "scoreboardEntries": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slideId", "slideIndex", "type", "title", "backgroundColor", "elements", "updatedAt"]
+    },
+    "LiveQuestion": {
+      "title": "LiveQuestion",
+      "description": "Active or ended question state and options without unreleased answer key.",
+      "type": "object",
+      "properties": {
+        "questionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slideIndex": { "type": "number" },
+        "questionType": { "type": "string", "enum": ["abcd", "two_options"] },
+        "prompt": { "type": "string", "maxLength": 400 },
+        "options": { "type": "array" },
+        "status": { "type": "string", "enum": ["gestart", "beëindigd"] },
+        "allowChangeAnswer": { "type": "boolean" },
+        "pointsEnabled": { "type": "boolean" },
+        "speedBonusEnabled": { "type": "boolean" },
+        "timeLimitSec": { "type": "number" },
+        "correctIndex": { "type": "number" },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "endedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["questionId", "slideIndex", "questionType", "prompt", "options", "status", "allowChangeAnswer", "pointsEnabled", "speedBonusEnabled", "timeLimitSec", "correctIndex", "startedAt", "updatedAt"]
+    },
+    "AnswerKeySecret": {
+      "title": "AnswerKeySecret",
+      "description": "Secret answer keys readable only by host and Bestuur.",
+      "type": "object",
+      "properties": {
+        "answersBySlide": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["answersBySlide", "updatedAt"]
+    },
+    "PinSecret": {
+      "title": "PinSecret",
+      "description": "Hashed Bestuur PIN readable only by host.",
+      "type": "object",
+      "properties": {
+        "pinHash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["pinHash", "updatedAt"]
+    },
+    "Participant": {
+      "title": "Participant",
+      "description": "Session participant with role, heartbeat, and score.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "role": { "type": "string", "enum": ["antwoord", "meedoen", "bestuur"] },
+        "score": { "type": "number" },
+        "lastRank": { "type": "number" },
+        "lastDelta": { "type": "number" },
+        "lastResult": { "type": "string", "enum": ["none", "correct", "wrong"] },
+        "removed": { "type": "boolean" },
+        "pinProof": { "type": "string", "maxLength": 64 },
+        "lastSeen": { "type": "string", "format": "date-time" },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "role", "score", "lastRank", "lastDelta", "lastResult", "removed", "lastSeen", "joinedAt"]
+    },
+    "Answer": {
+      "title": "Answer",
+      "description": "A participant's submitted answer for a specific question.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "questionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "selectedIndex": { "type": "number" },
+        "participantName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "participantRole": { "type": "string", "enum": ["antwoord", "meedoen", "bestuur"] },
+        "answeredAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "questionId", "selectedIndex", "participantName", "participantRole", "answeredAt"]
+    }
+  },
+  "firestore": {
+    "/presentations/{presentationId}": {
+      "schema": { "$ref": "#/entities/Presentation" },
+      "description": "User-owned presentations."
+    },
+    "/presentations/{presentationId}/slides/{slideId}": {
+      "schema": { "$ref": "#/entities/Slide" },
+      "description": "Slides inside a user's presentation."
+    },
+    "/sessions/{code}": {
+      "schema": { "$ref": "#/entities/Session" },
+      "description": "Active or past live presentation sessions keyed by 6-digit code."
+    },
+    "/sessions/{code}/deck/{slideId}": {
+      "schema": { "$ref": "#/entities/Slide" },
+      "description": "Full presentation deck copied for a session; readable only by host and Bestuur."
+    },
+    "/sessions/{code}/live/display": {
+      "schema": { "$ref": "#/entities/LiveDisplay" },
+      "description": "Current slide content pushed to hoofdscherm and Meedoen."
+    },
+    "/sessions/{code}/live/question": {
+      "schema": { "$ref": "#/entities/LiveQuestion" },
+      "description": "Current question options and status without unreleased answer key."
+    },
+    "/sessions/{code}/secrets/answerKey": {
+      "schema": { "$ref": "#/entities/AnswerKeySecret" },
+      "description": "Answer key readable only by host and Bestuur."
+    },
+    "/sessions/{code}/secrets/pin": {
+      "schema": { "$ref": "#/entities/PinSecret" },
+      "description": "Hashed Bestuur PIN readable only by host."
+    },
+    "/sessions/{code}/participants/{uid}": {
+      "schema": { "$ref": "#/entities/Participant" },
+      "description": "Connected participants in a session."
+    },
+    "/sessions/{code}/answers/{answerId}": {
+      "schema": { "$ref": "#/entities/Answer" },
+      "description": "Participant answers keyed by uid_questionId."
+    }
+  }
+}

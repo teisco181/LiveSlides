@@ -1,0 +1,6 @@
+{
+  "name": "LiveSlides",
+  "description": "Interactieve live quiz- en presentatie-app die synchrone dia's combineert met live vragen, rollen en ranglijsten.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
